@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eCourts Selection Automation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Ensures the container doesn't get too wide on large screens */
+        .container {
+            max-width: 600px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-start justify-center p-4">
+
+    <div class="container bg-white shadow-xl rounded-xl p-8 mt-10">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">eCourts Locator Automation Test</h1>
+        <p class="text-sm text-gray-600 mb-8 text-center">
+            Select the location details below. The backend (Python/Selenium) will attempt to automatically select these options on the official e-Courts website to verify the process.
+        </p>
+
+        <!-- The form sends the display names of the selected options to the Flask backend -->
+        <form method="POST" action="/" id="selection-form" class="space-y-6">
+
+            <!-- State Dropdown -->
+            <div>
+                <label for="state" class="block text-sm font-medium text-gray-700 mb-1">State:</label>
+                <select id="state" name="state" required
+                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md shadow-sm border">
+                    <option value="" disabled selected>Select State</option>
+                </select>
+            </div>
+
+            <!-- District Dropdown -->
+            <div>
+                <label for="district" class="block text-sm font-medium text-gray-700 mb-1">District:</label>
+                <select id="district" name="district" required disabled
+                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 bg-gray-50 disabled:bg-gray-200 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md shadow-sm border">
+                    <option value="" disabled selected>Select District</option>
+                </select>
+            </div>
+
+            <!-- Court Complex Dropdown -->
+            <div>
+                <label for="courtcomplex" class="block text-sm font-medium text-gray-700 mb-1">Court Complex (For Display):</label>
+                <select id="courtcomplex" name="courtcomplex" required disabled
+                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 bg-gray-50 disabled:bg-gray-200 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md shadow-sm border">
+                    <option value="" disabled selected>Select Court Complex</option>
+                </select>
+            </div>
+
+            <!-- Court Establishment Dropdown -->
+            <div>
+                <label for="courtestablishment" class="block text-sm font-medium text-gray-700 mb-1">Court Establishment (For Display):</label>
+                <select id="courtestablishment" name="courtestablishment" required disabled
+                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 bg-gray-50 disabled:bg-gray-200 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md shadow-sm border">
+                    <option value="" disabled selected>Select Court Establishment</option>
+                </select>
+            </div>
+
+            <!-- New: Petitioner/Respondent Field -->
+            <div>
+                <label for="petitioner_respondent" class="block text-sm font-medium text-gray-700 mb-1">Petitioner/Respondent Name:</label>
+                <input type="text" id="petitioner_respondent" name="petitioner_respondent" required
+                    class="mt-1 block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md shadow-sm border"
+                    placeholder="Enter name or party type">
+            </div>
+
+            <!-- New: Registration Year Field -->
+            <div>
+                <label for="registration_year" class="block text-sm font-medium text-gray-700 mb-1">Registration Year (YYYY):</label>
+                <input type="text" id="registration_year" name="registration_year" required
+                    class="mt-1 block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md shadow-sm border"
+                    placeholder="e.g., 2023" pattern="\d{4}" title="Please enter a four-digit year (YYYY)">
+            </div>
+
+            <div class="pt-4">
+                <button type="submit"
+                    class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out">
+                    Run Automation (Open Chrome)
+                </button>
+            </div>
+        </form>
+
+        <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-md">
+            <h3 class="text-lg font-semibold text-yellow-800">Automation Note:</h3>
+            <p class="text-sm text-yellow-700 mt-2">
+                The Python code is configured to select the *first available option* in both the Court Complex and Court Establishment dropdowns after they load (using <code>select_by_index(1)</code>), as the true dynamic values are complex and change based on the initial selections.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Data is safely embedded into the HTML template by Flask (app.py)
+        const data = {{ data | safe }};
+
+        const stateSelect = document.getElementById('state');
+        const districtSelect = document.getElementById('district');
+        const complexSelect = document.getElementById('courtcomplex');
+        const establishmentSelect = document.getElementById('courtestablishment');
+
+        const districtMap = data.districts;
+        const complexMap = data.complexes;
+        const establishmentMap = data.establishments;
+
+        // Generic function to populate a dropdown element
+        function populateSelect(selectElement, options, placeholder) {
+            selectElement.innerHTML = `<option value="" disabled selected>${placeholder}</option>`;
+
+            // Options can be an array (for complexes/establishments) or an object (for states/districts)
+            const keys = Array.isArray(options) ? options : Object.keys(options);
+
+            keys.forEach(key => {
+                const option = document.createElement('option');
+                option.value = key; // Use the name as the value for form submission
+                option.textContent = key;
+                selectElement.appendChild(option);
+            });
+        }
+
+        // Initialize State dropdown on load
+        populateSelect(stateSelect, data.states, 'Select State');
+
+        // --- Event Listeners for Cascading Dropdowns ---
+
+        // State -> District logic
+        stateSelect.addEventListener('change', () => {
+            const selectedState = stateSelect.value;
+
+            // Reset all downstream fields and disable them
+            districtSelect.value = "";
+            complexSelect.value = "";
+            establishmentSelect.value = "";
+            complexSelect.disabled = true;
+            establishmentSelect.disabled = true;
+            populateSelect(complexSelect, [], 'Select Court Complex');
+            populateSelect(establishmentSelect, [], 'Select Court Establishment');
+
+
+            if (selectedState && districtMap[selectedState]) {
+                const districts = districtMap[selectedState];
+                populateSelect(districtSelect, districts, 'Select District');
+                districtSelect.disabled = false;
+                districtSelect.classList.remove('bg-gray-200');
+            } else {
+                populateSelect(districtSelect, {}, 'Select District');
+                districtSelect.disabled = true;
+                districtSelect.classList.add('bg-gray-200');
+            }
+        });
+
+        // District -> Court Complex logic
+        districtSelect.addEventListener('change', () => {
+            const selectedDistrict = districtSelect.value;
+
+            // Reset downstream fields
+            complexSelect.value = "";
+            establishmentSelect.value = "";
+            establishmentSelect.disabled = true;
+            populateSelect(establishmentSelect, [], 'Select Court Establishment');
+
+
+            if (selectedDistrict && complexMap[selectedDistrict]) {
+                const complexes = complexMap[selectedDistrict];
+                populateSelect(complexSelect, complexes, 'Select Court Complex');
+
+                complexSelect.disabled = false;
+                complexSelect.classList.remove('bg-gray-200');
+            } else {
+                populateSelect(complexSelect, [], 'Select Court Complex');
+                complexSelect.disabled = true;
+                complexSelect.classList.add('bg-gray-200');
+            }
+        });
+
+        // Court Complex -> Court Establishment logic
+        complexSelect.addEventListener('change', () => {
+            const selectedComplex = complexSelect.value;
+
+            // Reset downstream field
+            establishmentSelect.value = "";
+
+            if (selectedComplex && establishmentMap[selectedComplex]) {
+                const establishments = establishmentMap[selectedComplex];
+                populateSelect(establishmentSelect, establishments, 'Select Court Establishment');
+
+                establishmentSelect.disabled = false;
+                establishmentSelect.classList.remove('bg-gray-200');
+            } else {
+                populateSelect(establishmentSelect, [], 'Select Court Establishment');
+                establishmentSelect.disabled = true;
+                establishmentSelect.classList.add('bg-gray-200');
+            }
+        });
+
+
+    </script>
+</body>
+</html>
